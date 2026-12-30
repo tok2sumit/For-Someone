@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sumit &amp; Simran — 18th January 2027</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <!-- Fixed Fullscreen Cinematic Stage -->
+  <div id="stage" aria-label="Sumit and Simran Engagement Announcement Film">
+    <!-- Photorealistic Frame Stack (Ken Burns + silky cross-dissolves) -->
+    <div id="frameStack" class="frame-stack"></div>
+
+    <!-- Optional Drop-In Full-Motion Video (auto-activates when film.mp4 is enabled) -->
+    <video id="filmVideo" class="film-video" playsinline muted preload="metadata" style="display:none;"></video>
+
+    <!-- Warm Golden Light Burst Flash at Ring Moment (45%) -->
+    <div id="burstFlash" class="burst-flash" aria-hidden="true"></div>
+
+    <!-- Live Atmosphere FX Layer (golden dust, cold-sparkler streams, falling rose petals, diamond glint) -->
+    <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+    <!-- Subtle Cinema Vignette & Color Grade -->
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="film-grain" aria-hidden="true"></div>
+
+    <!-- Glowing Gold Date Reveal Title (sits cleanly inside the open vaulted ceiling arch!) -->
+    <div id="dateOverlay" class="date-overlay" aria-live="polite">
+      <span class="date-eyebrow">Save The Date</span>
+      <h2 class="date-hero">18th January</h2>
+      <div class="date-divider"><span></span><i></i><span></span></div>
+      <span class="date-year">2027</span>
+      <span class="date-names" id="dateNames">Sumit &amp; Simran</span>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loader" class="loader">
+    <div class="loader-inner">
+      <div class="loader-ring"></div>
+      <p class="loader-eyebrow">Chapter 4 • The Celebration</p>
+      <h1 class="loader-title">Sumit &amp; Simran</h1>
+      <p class="loader-sub">Preparing the engagement film…</p>
+    </div>
+  </div>
+
+  <!-- Shown ONLY if the browser blocks instant unmuted autoplay on a cold direct open -->
+  <div id="enterGate" class="enter-gate is-hidden" aria-hidden="true">
+    <div class="enter-card">
+      <p class="loader-eyebrow">Chapter 4 • Engagement Film</p>
+      <h2 class="loader-title">Sumit &amp; Simran</h2>
+      <button type="button" class="enter-gate-btn" id="enterGateBtn">Enter With Music ✨</button>
+    </div>
+  </div>
+
+  <!-- Top Cinematic HUD -->
+  <header class="hud-top">
+    <a href="../memories.html" class="hud-link" id="backLink" title="Back to Chapter 3">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+      </svg>
+      <span>Chapter 3</span>
+    </a>
+
+    <div class="hud-title-group">
+      <span class="hud-eyebrow">Chapter 4 • Engagement Film</span>
+      <span class="hud-brand">Sumit &amp; Simran</span>
+    </div>
+
+    <div class="hud-actions">
+      <button type="button" class="hud-chip" id="qualityBtn" title="Toggle particle effects quality">
+        <span class="dot"></span>
+        <span id="qualityLabel">High</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle Scroll Prompt -->
+  <div class="scroll-cue" id="scrollCue">
+    <span class="scroll-cue-text">Scroll to begin our film</span>
+    <span class="scroll-cue-line"></span>
+  </div>
+
+  <!-- Bottom Timeline Controls -->
+  <footer class="hud-bottom">
+    <p id="closingNote" class="closing-note">Waiting for Next beautiful chapter.</p>
+    <div class="timeline-bar">
+      <button type="button" class="play-btn" id="playBtn" aria-label="Play film" title="Autoplay 30s film">
+        <svg id="playIcon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <svg id="pauseIcon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:none;">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+        </svg>
+      </button>
+
+      <div class="progress-wrap">
+        <div class="progress-track" id="progressTrack" role="slider" aria-label="Film timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="progress-thumb" id="progressThumb"></div>
+          <button type="button" class="marker" style="left:0%" data-p="0" title="0% — The Walk"></button>
+          <button type="button" class="marker" style="left:28%" data-p="0.28" title="28% — The Ring"></button>
+          <button type="button" class="marker" style="left:46%" data-p="0.46" title="46% — 18th January 2027"></button>
+          <button type="button" class="marker" style="left:66%" data-p="0.66" title="66% — Both Families"></button>
+        </div>
+        <div class="progress-meta">
+          <span id="timeCurrent">00:00</span>
+          <span>00:30</span>
+        </div>
+      </div>
+
+      <button type="button" class="hud-icon-btn" id="restartBtn" aria-label="Restart film" title="Restart">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
+          <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Scroll Track Driving the 30-second Film -->
+  <div id="scroll-track" aria-hidden="true"></div>
+
+  <!-- Always-On Background Music (reuses repo's root music.mp3 without duplication) -->
+  <audio id="bgMusic" loop autoplay playsinline preload="auto"></audio>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
