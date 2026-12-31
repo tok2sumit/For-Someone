@@ -93,16 +93,12 @@ const smoothstep = (edge0, edge1, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// --- State ---
-const isLikelyMobile =
-  /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-  window.innerWidth < 768;
-
+// Always High Quality (Lite/High toggle removed per user preference)
 const state = {
   progress: 0,
   smoothProgress: 0,
   playing: false,
-  liteMode: isLikelyMobile,
+  liteMode: false,
   useVideo: Boolean(VIDEO_SRC),
   lastSetScrollY: -1,
 };
@@ -122,18 +118,25 @@ const playBtn = document.getElementById('playBtn');
 const playIcon = document.getElementById('playIcon');
 const pauseIcon = document.getElementById('pauseIcon');
 const restartBtn = document.getElementById('restartBtn');
-const qualityBtn = document.getElementById('qualityBtn');
-const qualityLabel = document.getElementById('qualityLabel');
 const bgMusic = document.getElementById('bgMusic');
 const enterGate = document.getElementById('enterGate');
 const enterGateBtn = document.getElementById('enterGateBtn');
 bgMusic.src = '../music.mp3';
 bgMusic.volume = 0.7;
 
+let autoplayStarted = false;
+
+function startFilmAutomatically() {
+  if (autoplayStarted) return;
+  autoplayStarted = true;
+  setPlaying(true);
+}
+
 function hideGate() {
   if (!enterGate) return;
   enterGate.classList.add('is-hidden');
   enterGate.setAttribute('aria-hidden', 'true');
+  startFilmAutomatically();
 }
 
 function showGate() {
@@ -157,13 +160,18 @@ async function ensureMusicPlaying({ showGateOnBlock = false } = {}) {
   }
 }
 
-ensureMusicPlaying({ showGateOnBlock: true });
-
 if (enterGateBtn) {
-  enterGateBtn.addEventListener('click', () => ensureMusicPlaying({ showGateOnBlock: false }));
+  enterGateBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    hideGate();
+    ensureMusicPlaying({ showGateOnBlock: false });
+  });
 }
 if (enterGate) {
-  enterGate.addEventListener('click', () => ensureMusicPlaying({ showGateOnBlock: false }));
+  enterGate.addEventListener('click', () => {
+    hideGate();
+    ensureMusicPlaying({ showGateOnBlock: false });
+  });
 }
 ['pointerdown', 'click', 'touchstart', 'keydown', 'wheel'].forEach((evt) => {
   window.addEventListener(evt, () => ensureMusicPlaying({ showGateOnBlock: false }), { passive: true });
@@ -180,8 +188,18 @@ if (state.useVideo && VIDEO_SRC) {
   filmVideo.style.display = 'block';
 }
 
-// --- Preload Photorealistic Frame Stack ---
+// --- Preload Dual-Layer Frame Stack (blurred backdrop for portrait mobile + sharp main frame) ---
+const bgEls = [];
 const frameEls = SHOTS.map((shot, idx) => {
+  const bg = document.createElement('img');
+  bg.src = shot.src;
+  bg.alt = '';
+  bg.setAttribute('aria-hidden', 'true');
+  bg.className = 'film-bg';
+  bg.decoding = 'async';
+  frameStack.appendChild(bg);
+  bgEls.push(bg);
+
   const img = document.createElement('img');
   img.src = shot.src;
   img.alt = `Sumit and Simran engagement scene ${idx + 1}`;
@@ -277,8 +295,16 @@ function drawAtmosphere(p, elapsed) {
   // 2. Crisp delicate diamond glint star peaking right as ring seats (0.38 -> 0.44)
   const glintAmt = Math.exp(-Math.pow((p - 0.415) / 0.022, 2));
   if (glintAmt > 0.04) {
-    const gx = vw * (vw < 600 ? 0.50 : 0.522);
-    const gy = vh * 0.452;
+    const isPortrait = vw / Math.max(vh, 1) < 0.8;
+    let gx = vw * 0.522;
+    let gy = vh * 0.452;
+    if (isPortrait) {
+      // Align glint onto the contained 16:9 image centered vertically on portrait phones
+      const dispH = vw * (9 / 16);
+      const topY = (vh - dispH) * 0.5;
+      gx = vw * 0.522;
+      gy = topY + dispH * 0.452;
+    }
     const r = Math.min(vw, vh) * (0.06 + glintAmt * 0.055);
     ctx.save();
     ctx.translate(gx, gy);
@@ -304,17 +330,19 @@ function drawAtmosphere(p, elapsed) {
   // 3. Live golden indoor cold-sparkler fountain streams during Scene III (45% -> 68%)
   const sparkAmt = smoothstep(0.445, 0.48, p) * (1 - smoothstep(0.65, 0.72, p));
   if (sparkAmt > 0.01) {
-    const isNarrow = vw < 650;
-    const spCount = Math.round(sparklers.length * scaleFactor);
+    const isPortrait = vw / Math.max(vh, 1) < 0.8;
+    const dispH = isPortrait ? vw * (9 / 16) : vh;
+    const topY = isPortrait ? (vh - dispH) * 0.5 : 0;
+    const spCount = sparklers.length;
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     for (let i = 0; i < spCount; i++) {
       const s = sparklers[i];
-      const baseX = vw * (isNarrow ? (s.side < 0 ? 0.14 : 0.86) : (s.side < 0 ? 0.355 : 0.645));
-      const baseY = vh * 0.625;
+      const baseX = vw * (s.side < 0 ? 0.315 : 0.685);
+      const baseY = topY + dispH * 0.64;
       const t = (elapsed * 1.15 + s.life) % 1.0;
-      const px = baseX + s.vx * vw * t;
-      const py = baseY - s.vy * vh * t + 0.17 * vh * t * t;
+      const px = baseX + s.vx * vw * t * 0.75;
+      const py = baseY - s.vy * dispH * t + 0.17 * dispH * t * t;
       const a = (1 - t) * sparkAmt * 0.88;
       ctx.fillStyle = `rgba(255, 224, 148, ${a})`;
       ctx.beginPath();
@@ -376,10 +404,13 @@ function applyTimeline(p, elapsed) {
       const opacity = visible ? inA * outA : 0;
 
       const localT = clamp((clamped - shot.start) / Math.max(0.001, shot.end - shot.start), 0, 1);
-      const scale = lerp(shot.scaleFrom, shot.scaleTo, localT);
-      const tx = lerp(shot.panXFrom, shot.panXTo, localT);
-      const ty = lerp(shot.panYFrom, shot.panYTo, localT);
+      const isPortrait = vw / Math.max(vh, 1) < 0.8;
+      // On portrait phones keep full 16:9 frame uncropped (scale 1.0) so ALL family members stay visible!
+      const scale = isPortrait ? 1.0 : lerp(shot.scaleFrom, shot.scaleTo, localT);
+      const tx = isPortrait ? 0 : lerp(shot.panXFrom, shot.panXTo, localT);
+      const ty = isPortrait ? 0 : lerp(shot.panYFrom, shot.panYTo, localT);
 
+      bgEls[i].style.opacity = opacity.toFixed(3);
       el.style.opacity = opacity.toFixed(3);
       el.style.transform = `translate3d(${tx.toFixed(2)}%, ${ty.toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
     });
@@ -473,18 +504,6 @@ restartBtn.addEventListener('click', () => {
   setPlaying(true);
 });
 
-function syncQualityUI() {
-  qualityLabel.textContent = state.liteMode ? 'Lite' : 'High';
-  qualityBtn.classList.toggle('is-lite', state.liteMode);
-  resizeFx();
-}
-syncQualityUI();
-
-qualityBtn.addEventListener('click', () => {
-  state.liteMode = !state.liteMode;
-  syncQualityUI();
-});
-
 let scrubbing = false;
 function scrubToClientX(clientX) {
   const rect = progressTrack.getBoundingClientRect();
@@ -528,11 +547,6 @@ window.__WEDDING_DEBUG__ = {
     state.smoothProgress = state.progress;
     applyTimeline(state.smoothProgress, 4.2);
   },
-  setLite(lite) {
-    state.liteMode = !!lite;
-    syncQualityUI();
-    applyTimeline(state.smoothProgress, 4.2);
-  },
 };
 
 // --- Main Render Loop ---
@@ -561,5 +575,6 @@ function tick(now) {
 waitForImages().then(() => {
   applyTimeline(0, 0);
   loaderEl.classList.add('is-hidden');
+  ensureMusicPlaying({ showGateOnBlock: true });
   requestAnimationFrame(tick);
 });
